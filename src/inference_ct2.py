@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 from pathlib import Path
 
 import ctranslate2
@@ -9,16 +10,16 @@ from transformers import AutoTokenizer
 
 DEFAULT_TOKENIZER = "facebook/nllb-200-distilled-600M"
 DEFAULT_PREFIX = "[TRADUCIR]"
+# jqr_Latn no existe en NLLB: se usa ayr_Latn (aimara) como proxy de transferencia.
+LANG_TOKEN = {"spa_Latn": "spa_Latn", "jqr_Latn": "ayr_Latn"}
 
 
 class LlaptAITranslator:
   """Envoltorio sobre un modelo NLLB int8 de CTranslate2 para inferencia spa<->jqr.
 
-  El tokenizador es el SentencePiece de NLLB-200 (los prefijos de tarea son
-  texto plano antepuesto a la fuente, así que no hace falta cambiar el
-  tokenizador). El token del idioma destino se fuerza como prefijo de
-  decodificación, replicando la convención de entrenamiento en la que las
-  etiquetas empiezan con el token de idioma.
+  Construye manualmente la secuencia ``[lang_fuente] tokens </s>`` (sin depender
+  de ``tokenizer.src_lang``) y fuerza ``[lang_destino]`` como prefijo de
+  decodificación, replicando la convención de entrenamiento.
   """
 
   def __init__(
@@ -28,7 +29,7 @@ class LlaptAITranslator:
     device: str = "cpu",
     compute_type: str = "int8",
   ) -> None:
-    self.tokenizer = AutoTokenizer.from_pretrained(tokenizer_name)
+    self.tokenizer = AutoTokenizer.from_pretrained(tokenizer_name, token=os.environ.get("HF_TOKEN"))
     self.translator = ctranslate2.Translator(
       str(model_dir), device=device, compute_type=compute_type
     )
@@ -45,15 +46,17 @@ class LlaptAITranslator:
     """Traduce una cadena o una lista de cadenas de src_lang a tgt_lang."""
     if isinstance(texts, str):
       texts = [texts]
-    self.tokenizer.src_lang = src_lang
-    prompts = [f"{task_prefix} {t}".strip() if task_prefix else t for t in texts]
-    token_lists = [
-      self.tokenizer.convert_ids_to_tokens(self.tokenizer(p)["input_ids"])
-      for p in prompts
-    ]
+    eos = self.tokenizer.eos_token
+    token_lists = []
+    for t in texts:
+      prompt = f"{task_prefix} {t}".strip() if task_prefix else t
+      ids = self.tokenizer(prompt, add_special_tokens=False)["input_ids"]
+      token_lists.append(
+        [LANG_TOKEN[src_lang]] + self.tokenizer.convert_ids_to_tokens(ids) + [eos]
+      )
     results = self.translator.translate_batch(
       token_lists,
-      target_prefix=[[tgt_lang]] * len(token_lists),
+      target_prefix=[[LANG_TOKEN[tgt_lang]]] * len(token_lists),
       max_batch_size=max_batch_size,
       max_decoding_length=max_decoding_length,
     )
