@@ -15,7 +15,7 @@ from src.data_prep import (
 
 
 def _toy_corpus(n_examples_per_cat: int = 10) -> pd.DataFrame:
-  """Construye un corpus pequeño con el esquema ``id,jqr_raw,jqr,esp_raw,esp,pos,entry_type``."""
+  """Construye un corpus pequeño con el esquema ``id,jqr,esp,pos,entry_type``."""
   rows = []
   i = 0
   for pos in ("s", "v", "adj"):
@@ -23,15 +23,13 @@ def _toy_corpus(n_examples_per_cat: int = 10) -> pd.DataFrame:
       i += 1
       jqr, esp = f"jqr ejemplo {i}", f"es ejemplo {i}"
       rows.append({
-        "id": f"e{i}", "jqr_raw": jqr, "jqr": jqr,
-        "esp_raw": esp, "esp": esp, "pos": pos, "entry_type": "example",
+        "id": f"e{i}", "jqr": jqr, "esp": esp, "pos": pos, "entry_type": "example",
       })
   for pos in ("s", "v", "suf"):
     i += 1
     jqr, esp = f"jqr lema {i}", f"es lema {i}"
     rows.append({
-      "id": f"l{i}", "jqr_raw": jqr, "jqr": jqr,
-      "esp_raw": esp, "esp": esp, "pos": pos, "entry_type": "lemma",
+      "id": f"l{i}", "jqr": jqr, "esp": esp, "pos": pos, "entry_type": "lemma",
     })
   return pd.DataFrame(rows)
 
@@ -58,7 +56,7 @@ def test_count_non_canonical_apostrophes():
 
 def test_load_corpus_requires_schema(tmp_path):
   path = tmp_path / "bad.csv"
-  path.write_text("id,jqr_raw\n1,hola", encoding="utf-8")
+  path.write_text("id,jqr\n1,hola", encoding="utf-8")
   with pytest.raises(ValueError):
     load_corpus(path)
 

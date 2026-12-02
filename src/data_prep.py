@@ -28,7 +28,7 @@ NON_CANONICAL_APOSTROPHES: str = "".join(
 TASK_TRANSLATE = "[TRADUCIR]"
 TASK_EXAMPLE = "[EJEMPLO_USO]"
 
-REQUIRED_COLUMNS = ("id", "jqr_raw", "jqr", "esp_raw", "esp", "pos", "entry_type")
+REQUIRED_COLUMNS = ("id", "jqr", "esp", "pos", "entry_type")
 VALID_ENTRY_TYPES = ("lemma", "example")
 
 Splits = dict[str, pd.DataFrame]
@@ -66,10 +66,10 @@ def count_non_canonical_apostrophes(text: str) -> int:
 def load_corpus(csv_path: str | Path) -> pd.DataFrame:
   """Carga el CSV del corpus e impone la convención ortográfica de LlaptAI.
 
-  Espera ``id, jqr_raw, jqr, esp_raw, esp, pos, entry_type``. Las columnas
-  ``*_raw`` se conservan intactas como procedencia; ``jqr`` y ``esp`` se
-  normalizan (apóstrofos U+0027, tildes NFC). Se descartan las filas con el
-  lado jaqaru o español vacío. ``entry_type`` debe ser ``lemma`` o ``example``.
+  Espera ``id, jqr, esp, pos, entry_type``. ``jqr`` y ``esp`` se normalizan
+  (apóstrofos U+0027, tildes NFC). Se descartan las filas con el lado jaqaru
+  o español vacío. ``entry_type`` debe ser ``lemma`` o ``example``; las filas
+  ``example`` pueden tener ``pos`` vacío.
   """
   df = pd.read_csv(csv_path, dtype=str, keep_default_na=False)
   missing = [c for c in REQUIRED_COLUMNS if c not in df.columns]

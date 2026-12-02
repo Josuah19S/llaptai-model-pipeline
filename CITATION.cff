@@ -6,7 +6,7 @@ version: 0.1.0
 date-released: "2026-12-01"
 type: software
 license: MIT
-repository-code: "https://github.com/Josuah19/llaptai-model-pipeline"
+repository-code: "https://github.com/Josuah19S/llaptai-model-pipeline"
 keywords:
   - jaqaru
   - nllb-200

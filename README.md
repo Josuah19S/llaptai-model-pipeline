@@ -41,10 +41,10 @@ llaptai-model-pipeline/
 
 Raw data comes from the external corpus repository
 [`jaqaru-digital-corpus`](https://github.com/Josuah19S/jaqaru-digital-corpus).
-The corpus schema is `id,jqr_raw,jqr,esp_raw,esp,pos,entry_type`, where
-`entry_type` ∈ `{lemma, example}` and `pos` is the grammatical category (`s`, `v`, `adj`,
-`adv`, `suf`, `pref`, …). `*_raw` columns keep the PDF-provenance text;
-`jqr`/`esp` are the cleaned, orthographically normalized versions.
+The corpus schema is `id,jqr,esp,pos,entry_type`, where `entry_type` ∈
+`{lemma, example}` and `pos` is the grammatical category (`s`, `v`, `adj`,
+`adv`, `suf`, `pref`, …). `lemma` rows carry `pos`; `example` rows leave
+`pos` empty. `jqr`/`esp` are the cleaned, orthographically normalized text.
 Place the raw CSV files in `data/raw/`; the Q1 notebook
 writes the processed splits to `data/processed/`. Both directories are
 gitignored.
