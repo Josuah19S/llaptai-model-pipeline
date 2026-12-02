@@ -1,0 +1,26 @@
+# Stack principal de entrenamiento (Colab/Kaggle ya incluyen torch; versiones fijadas de forma flexible)
+torch>=2.1
+transformers>=4.46
+peft>=0.11
+accelerate>=0.30
+datasets>=2.19
+sentencepiece>=0.1.99
+protobuf>=4.25
+
+# Evaluación (chrF++, BLEU, ROUGE-L)
+sacrebleu>=2.3
+evaluate>=0.4
+rouge_score>=0.1.2
+
+# Inferencia cuantizada en CPU
+ctranslate2>=4.0
+
+# Datos y configuración
+pandas>=2.0
+numpy>=1.24
+PyYAML>=6.0
+python-dotenv>=1.0
+
+# Hub y seguimiento de experimentos
+huggingface_hub>=0.23
+wandb>=0.17

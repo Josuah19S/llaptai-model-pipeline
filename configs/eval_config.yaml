@@ -1,0 +1,22 @@
+# Configuración de Q3: ajustes de métricas, umbrales de aceptación y opciones de exportación.
+metrics:
+  primary: chrf
+  chrf:
+    word_order: 2
+  bleu:
+    tokenize: "13a"
+  rouge_l: {}
+
+# Umbrales de aceptación de Q3; la puerta principal es chrF++.
+thresholds:
+  chrf: 40.0
+  bleu: 15.0
+  rouge_l: 0.30
+
+paths:
+  test_file: data/processed/test.csv
+  error_analysis: reports/error_analysis.csv
+
+ct2_export:
+  quantization: int8
+  output_dir: outputs/ct2_model

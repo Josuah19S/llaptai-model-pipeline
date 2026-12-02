@@ -1,0 +1,21 @@
+name: Comprobaciones de calidad
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  lint-and-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Instalar dependencias de lint y test
+        run: pip install ruff pytest pandas numpy PyYAML
+      - name: Lint con ruff
+        run: ruff check src tests
+      - name: Ejecutar pruebas unitarias
+        run: python -m pytest tests -q

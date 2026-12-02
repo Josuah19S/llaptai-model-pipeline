@@ -1,0 +1,21 @@
+cff-version: 1.2.0
+message: "Si usas este software en tu investigación, cita esta referencia."
+title: "LlaptAI: pipeline de modelos español-jaqaru"
+abstract: "Pipeline de entrenamiento, evaluación y cuantización del modelo NLP bidireccional español-jaqaru para la revitalización digital de la lengua Jaqaru (familia aru), con fine-tuning LoRA de NLLB-200, evaluación chrF++/BLEU/ROUGE-L y exportación a CTranslate2 int8."
+version: 0.1.0
+date-released: "2026-12-01"
+type: software
+license: MIT
+repository-code: "https://github.com/Josuah19/llaptai-model-pipeline"
+keywords:
+  - jaqaru
+  - nllb-200
+  - lora
+  - machine-translation
+  - low-resource
+  - ctranslate2
+  - crispr-mlq
+authors:
+  - given-names: Abraham Josue
+    family-names: Carbajal Gutierrez
+    affiliation: "Universidad Nacional Mayor de San Marcos (UNMSM)"

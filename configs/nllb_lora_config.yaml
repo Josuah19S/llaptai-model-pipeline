@@ -1,0 +1,47 @@
+# Configuración de Q2: modelo, adaptadores LoRA, prefijos de tarea, entrenamiento y rutas.
+model:
+  base_model: facebook/nllb-200-distilled-600M
+  tokenizer: facebook/nllb-200-distilled-600M
+  # Pariente aru más cercano presente en NLLB-200; origen de la transferencia entre lenguas.
+  transfer_source_lang: ayr_Latn
+
+languages:
+  source: spa_Latn
+  target: jqr_Latn
+
+task_prefixes:
+  translate: "[TRADUCIR]"
+  example_usage: "[EJEMPLO_USO]"
+
+lora:
+  r: 16
+  lora_alpha: 32
+  lora_dropout: 0.1
+  target_modules: [q_proj, v_proj, k_proj, o_proj]
+
+training:
+  learning_rate: 2.0e-4
+  per_device_train_batch_size: 16
+  per_device_eval_batch_size: 16
+  gradient_accumulation_steps: 2
+  num_train_epochs: 30
+  warmup_ratio: 0.1
+  weight_decay: 0.01
+  eval_steps: 100
+  save_steps: 100
+  early_stopping_patience: 5
+  early_stopping_metric: chrf
+  max_source_length: 128
+  max_target_length: 128
+
+push_to_hub:
+  hf_repo: Josuah19/llaptai-nllb-jqr
+  # Soberanía de datos (Principios 5R): los pesos entrenados viven en un repo privado.
+  private: true
+
+paths:
+  raw_data: data/raw
+  processed_data: data/processed
+  output_dir: outputs
+
+seed: 42
