@@ -8,30 +8,28 @@ como referencias secundarias.
 
 from __future__ import annotations
 
-from typing import Dict, List
-
 import evaluate
 import sacrebleu
 
 _rouge = None
 
 
-def compute_chrf(predictions: List[str], references: List[str]) -> float:
+def compute_chrf(predictions: list[str], references: list[str]) -> float:
   """chrF++ de corpus (0-100) con orden de palabras 2, según Popovic (2015)."""
   return sacrebleu.corpus_chrf(predictions, [references], word_order=2).score
 
 
-def sentence_chrf(prediction: str, references: List[str]) -> float:
+def sentence_chrf(prediction: str, references: list[str]) -> float:
   """chrF++ (0-100) de una sola oración; se usa para el análisis de errores."""
   return sacrebleu.sentence_chrf(prediction, references, word_order=2).score
 
 
-def compute_bleu(predictions: List[str], references: List[str]) -> float:
+def compute_bleu(predictions: list[str], references: list[str]) -> float:
   """BLEU de corpus (0-100) con el tokenizador estándar 13a."""
   return sacrebleu.corpus_bleu(predictions, [references], tokenize="13a").score
 
 
-def compute_rouge_l(predictions: List[str], references: List[str]) -> float:
+def compute_rouge_l(predictions: list[str], references: list[str]) -> float:
   """ROUGE-L F1 (0-1) mediante la implementación rouge de ``evaluate``."""
   global _rouge
   if _rouge is None:
@@ -42,7 +40,7 @@ def compute_rouge_l(predictions: List[str], references: List[str]) -> float:
   return float(result["rougeL"])
 
 
-def evaluate_all(predictions: List[str], references: List[str]) -> Dict[str, float]:
+def evaluate_all(predictions: list[str], references: list[str]) -> dict[str, float]:
   """Calcula la suite completa de métricas de Q3.
 
   Devuelve ``{"chrf": ..., "bleu": ..., "rougeL": ...}`` con chrF++ y BLEU en

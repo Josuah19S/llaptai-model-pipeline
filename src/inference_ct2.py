@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 from pathlib import Path
-from typing import List, Union
 
 import ctranslate2
 from transformers import AutoTokenizer
@@ -36,13 +35,13 @@ class LlaptAITranslator:
 
   def translate(
     self,
-    texts: Union[str, List[str]],
+    texts: str | list[str],
     src_lang: str = "spa_Latn",
     tgt_lang: str = "jqr_Latn",
     task_prefix: str = DEFAULT_PREFIX,
     max_batch_size: int = 16,
     max_decoding_length: int = 256,
-  ) -> List[str]:
+  ) -> list[str]:
     """Traduce una cadena o una lista de cadenas de src_lang a tgt_lang."""
     if isinstance(texts, str):
       texts = [texts]

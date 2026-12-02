@@ -1,4 +1,4 @@
-"""Preparación de datos para el corpus paralelo español–jaqaru de LlaptAI.
+"""Preparación de datos para el corpus paralelo español-jaqaru de LlaptAI.
 
 Implementa la etapa Q1 del ciclo CRISP-ML(Q): normalización Unicode que
 impone la convención ortográfica del jaqaru (apóstrofo glotal estrictamente
@@ -13,20 +13,16 @@ import re
 import unicodedata
 from itertools import combinations
 from pathlib import Path
-from typing import Dict, List, TypedDict
+from typing import TypedDict
 
 import numpy as np
 import pandas as pd
 
 # Codepoints tipo apóstrofo observados en texto jaqaru crudo; todos se
-# mapean al U+0027 canónico durante la normalización.
-NON_CANONICAL_APOSTROPHES: str = (
-    "ʼ"  # apóstrofo de letra modificadora
-    "‘"  # comilla simple de apertura
-    "’"  # comilla simple de cierre
-    "‛"  # comilla simple alta invertida
-    "´"  # acento agudo (usado como apóstrofo en algunas fuentes)
-    "′"  # prima
+# mapean al U+0027 canónico durante la normalización. Se construyen por
+# codepoint para no incrustar caracteres Unicode ambiguos en el código.
+NON_CANONICAL_APOSTROPHES: str = "".join(
+  chr(cp) for cp in (0x02BC, 0x2018, 0x2019, 0x201B, 0x00B4, 0x2032)
 )
 
 TASK_TRANSLATE = "[TRADUCIR]"
@@ -35,7 +31,7 @@ TASK_EXAMPLE = "[EJEMPLO_USO]"
 REQUIRED_COLUMNS = ("id", "jqr_raw", "jqr", "esp_raw", "esp", "pos", "entry_type")
 VALID_ENTRY_TYPES = ("lemma", "example")
 
-Splits = Dict[str, pd.DataFrame]
+Splits = dict[str, pd.DataFrame]
 
 
 class ParallelRow(TypedDict):
@@ -102,12 +98,12 @@ def stratified_split(
   queden balanceadas entre train/val/test.
   """
   rng = np.random.default_rng(seed)
-  parts: Dict[str, List[int]] = {"train": [], "val": [], "test": []}
+  parts: dict[str, list[int]] = {"train": [], "val": [], "test": []}
   examples = df[df["entry_type"] == "example"]
   for _, group in examples.groupby("pos", sort=True):
     order = rng.permutation(group.index.to_numpy())
-    n_test = int(round(len(order) * test_size))
-    n_val = int(round(len(order) * val_size))
+    n_test = round(len(order) * test_size)
+    n_val = round(len(order) * val_size)
     parts["test"].extend(order[:n_test].tolist())
     parts["val"].extend(order[n_test : n_test + n_val].tolist())
     parts["train"].extend(order[n_test + n_val :].tolist())
@@ -132,7 +128,7 @@ def format_bidirectional(df: pd.DataFrame) -> pd.DataFrame:
   explícito lema-ejemplo, así que el lado español sirve como prompt de
   generación.
   """
-  rows: List[ParallelRow] = []
+  rows: list[ParallelRow] = []
   for _, r in df.iterrows():
     rows.append(ParallelRow(
       task="translate_spa_jqr", prefix=TASK_TRANSLATE,
@@ -153,14 +149,14 @@ def format_bidirectional(df: pd.DataFrame) -> pd.DataFrame:
   return pd.DataFrame(rows)
 
 
-def save_processed(splits: Splits, out_dir: str | Path) -> Dict[str, Path]:
+def save_processed(splits: Splits, out_dir: str | Path) -> dict[str, Path]:
   """Escribe cada split como CSV plano y como CSV bidireccional listo para el modelo.
 
   Devuelve un mapeo de nombre de split a la ruta del CSV plano.
   """
   out_dir = Path(out_dir)
   out_dir.mkdir(parents=True, exist_ok=True)
-  written: Dict[str, Path] = {}
+  written: dict[str, Path] = {}
   for name, split_df in splits.items():
     flat_path = out_dir / f"{name}.csv"
     split_df.to_csv(flat_path, index=False)

@@ -1,0 +1,11 @@
+# Configuración de ruff: fija las reglas que exige el CI.
+# E4/E7/E9/F = conjunto clásico de ruff (pycodestyle + pyflakes);
+# UP = pyupgrade; RUF = reglas propias de ruff. Se omite E5 (p. ej. E501,
+# longitud de línea) a propósito para no romper por líneas largas en español.
+target-version = "py311"
+line-length = 100
+
+exclude = ["temp", "data", ".venv"]
+
+[lint]
+select = ["E4", "E7", "E9", "F", "UP", "RUF"]

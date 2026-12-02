@@ -51,7 +51,8 @@ def test_whitespace_is_collapsed():
 
 
 def test_count_non_canonical_apostrophes():
-  assert count_non_canonical_apostrophes("a’bʼc'") == 2
+  ambiguous = "a" + chr(0x2019) + "b" + chr(0x02BC) + "c'"
+  assert count_non_canonical_apostrophes(ambiguous) == 2
   assert count_non_canonical_apostrophes("ma'khána") == 0
 
 
