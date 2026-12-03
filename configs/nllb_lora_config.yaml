@@ -36,6 +36,8 @@ training:
 
 push_to_hub:
   hf_repo: Josuah19/llaptai-nllb-jqr
+  # Artefacto cuantizado para inferencia (repo separado y privado).
+  ct2_repo: Josuah19/llaptai-nllb-jqr-ct2
   # Soberanía de datos (Principios 5R): los pesos entrenados viven en un repo privado.
   private: true
 

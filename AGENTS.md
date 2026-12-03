@@ -1,0 +1,61 @@
+# AGENTS.md — Guía para agentes de código (LlaptAI model pipeline)
+
+> Repo: `llaptai-model-pipeline`. Implementa el ciclo **CRISP-ML(Q)** (puertas Q1/Q2/Q3) para traducción
+> neuronal bidireccional **español ↔ jaqaru** (`spa_Latn` ↔ `jqr_Latn`) y generación de ejemplos.
+> Este archivo resume cómo trabajar aquí: comandos, estructura, invariantes del dominio y trampas conocidas.
+
+## Comandos rápidos
+```bash
+python -m venv .venv && source .venv/bin/activate   # Windows: .venv\Scripts\activate
+pip install -r requirements.txt
+ruff check src tests                 # lint (config en ruff.toml: E4/E7/E9/F + UP/RUF, py311)
+python -m pytest tests -q            # tests (deben pasar los 10)
+```
+Los notebooks (`notebooks/01.*`, `02.*`, `03.*`) se ejecutan en **Colab (T4)/Kaggle**; su primera celda clona el repo e instala dependencias.
+
+## Estructura
+- `src/data_prep.py` — normalización Unicode, split sin fuga, formateo bidireccional.
+- `src/metrics.py` — chrF++ (primaria), BLEU, ROUGE-L. **Claves de salida:** `chrf`, `bleu`, `rouge_l`.
+- `src/inference_ct2.py` — `LlaptAITranslator` (CPU) + `download_ct2_model(...)`.
+- `configs/nllb_lora_config.yaml` — modelo, LoRA, entrenamiento, rutas, `push_to_hub{hf_repo, ct2_repo, private}`.
+- `configs/eval_config.yaml` — métricas y umbrales Q3.
+- `notebooks/` — 01 Q1, 02 Q2 (entrenamiento), 03 Q3 (eval + export).
+- `tests/` — pytest. `reports/figures/` (gitignored salvo `.gitkeep`).
+
+## Invariantes del dominio (no romper)
+- **Esquema del corpus:** `id, jqr, esp, pos, entry_type` (sin `*_raw`). `entry_type ∈ {lemma, example}`; las filas `example` dejan `pos` vacío.
+- **Ortografía jaqaru:** apóstrofo glotal **U+0027**; tildes prosódicas preservadas (NFC); digrafos `nh, ty, tr, ts, sh, ll, kh, ph, qh`.
+- **Prefijos de tarea:** `[TRADUCIR]` (traducción), `[EJEMPLO_USO]` (generación).
+- **`jqr_Latn` no existe en NLLB:** se usa **`ayr_Latn`** como proxy. Ids: `spa_Latn=256161`, `ayr_Latn=256018`, `unk=3`.
+- **Tokenización NLLB correcta:** input `[lang_fuente] tokens </s>`, labels `[lang_destino] tokens </s>`, con `add_special_tokens=False` y tokens de idioma antepuestos a mano.
+- **Split Q1:** 100 % `lemma` a train; `example` 80/10/10 estratificado por `pos`, sin fuga entre train/val/test.
+
+## Trampas conocidas (transformers 5.x)
+- `NllbTokenizer` **no** tiene `lang_code_to_id` → usar `tokenizer.convert_tokens_to_ids(...)`.
+- `Seq2SeqTrainingArguments` **no** acepta `warmup_ratio` → usar `warmup_steps`; `eval_strategy` vs `evaluation_strategy` según versión (construir `args` por introspección de firma).
+- Tokenizar con `tokenizer(text)` antepone `eng_Latn` (256047) → evitarlo con `add_special_tokens=False`.
+- **Decodificación:** en modelos débiles, beam search degenera (`acx''acx''…`). Usar `num_beams=1`, `no_repeat_ngram_size=3`, `repetition_penalty=1.2`.
+- El repo del modelo es **privado** → cargar con `token=os.environ['HF_TOKEN']` (Colab Secrets con acceso al notebook).
+
+## Artefactos en Hugging Face (privados)
+- `Josuah19/llaptai-nllb-jqr` — modelo fusionado (transformers).
+- `Josuah19/llaptai-nllb-jqr-ct2` — CTranslate2 int8 (producción/backend).
+
+## Convenciones de trabajo
+- **Idioma:** comentarios, docstrings, celdas markdown y mensajes en **español**; nombres de archivo, identificadores/variables y `README.md` en **inglés**.
+- **Indentación:** 2 espacios en `.py`, `.yaml`, `.json` (incluidos notebooks).
+- **Identificadores:** inglés. **Mensajes/errores de usuario:** español.
+- Tareas pequeñas y verificables; ejecutar `ruff` y `pytest` antes de cerrar un cambio.
+- Conventional Commits (`feat:`, `fix:`, `docs:`, `refactor:`, `chore:`).
+
+## No hacer
+- No commitear datos (`data/raw`, `data/processed`) ni secretos (`.env`); están gitignored.
+- No hardcodear `HF_TOKEN`/API keys.
+- No regenerar los notebooks con `temp/build_notebooks.py` (generador antiguo en inglés y sin `entry_type`).
+- No cambiar el esquema sin actualizar `src/data_prep.py`, tests y notebooks Q1.
+
+## Verificación antes de terminar
+```bash
+ruff check src tests && python -m pytest tests -q
+```
+Criterio de aceptación (Q3): métricas generadas + `reports/error_analysis.csv` + `outputs/ct2_model` exportado y (opcional) publicado.

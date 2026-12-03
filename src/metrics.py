@@ -43,11 +43,11 @@ def compute_rouge_l(predictions: list[str], references: list[str]) -> float:
 def evaluate_all(predictions: list[str], references: list[str]) -> dict[str, float]:
   """Calcula la suite completa de métricas de Q3.
 
-  Devuelve ``{"chrf": ..., "bleu": ..., "rougeL": ...}`` con chrF++ y BLEU en
+  Devuelve ``{"chrf": ..., "bleu": ..., "rouge_l": ...}`` con chrF++ y BLEU en
   escala 0-100 y ROUGE-L en escala 0-1.
   """
   return {
     "chrf": compute_chrf(predictions, references),
     "bleu": compute_bleu(predictions, references),
-    "rougeL": compute_rouge_l(predictions, references),
+    "rouge_l": compute_rouge_l(predictions, references),
   }

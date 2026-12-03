@@ -14,6 +14,15 @@ DEFAULT_PREFIX = "[TRADUCIR]"
 LANG_TOKEN = {"spa_Latn": "spa_Latn", "jqr_Latn": "ayr_Latn"}
 
 
+def download_ct2_model(repo_id: str, local_dir: str | Path, token: str | None = None) -> str:
+  """Descarga (o reutiliza caché) un modelo CT2 desde un repo HF (p. ej. privado)."""
+  from huggingface_hub import snapshot_download
+
+  return snapshot_download(
+    repo_id=repo_id, local_dir=str(local_dir), token=token or os.environ.get("HF_TOKEN")
+  )
+
+
 class LlaptAITranslator:
   """Envoltorio sobre un modelo NLLB int8 de CTranslate2 para inferencia spa<->jqr.
 
