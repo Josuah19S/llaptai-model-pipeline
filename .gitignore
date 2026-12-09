@@ -33,9 +33,7 @@ data/final/*
 !data/final/.gitkeep
 
 # archivos generados (ruta referencial)
-reports/figures/*
-reports/*
-!reports/figures/.gitkeep
+reports/
 
 # productos de los notebooks
 output/

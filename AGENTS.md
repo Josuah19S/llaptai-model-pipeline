@@ -34,6 +34,7 @@ Los notebooks (`notebooks/01.*`, `02.*`, `03.*`) se ejecutan en **Colab (T4)/Kag
 - **Q3 reporta baseline zero-shot:** el fine-tuned se compara contra el NLLB base sin ajustar con el mismo protocolo; delta chrF++ negativo = sobreajuste/ruido (A22).
 
 ## Trampas conocidas (transformers 5.x)
+- **M2M100/NLLB no tiene `o_proj`:** la salida de atención es **`out_proj`** y el feedforward es `fc1`/`fc2`. PEFT **no falla** si un `target_modules` listado no existe (mientras otro coincida) — v0.1/v0.2 entrenaron LoRA solo sobre q/k/v sin advertencia.
 - `NllbTokenizer` **no** tiene `lang_code_to_id` → usar `tokenizer.convert_tokens_to_ids(...)`.
 - `Seq2SeqTrainingArguments` **no** acepta `warmup_ratio` → usar `warmup_steps`; `eval_strategy` vs `evaluation_strategy` según versión (construir `args` por introspección de firma).
 - Tokenizar con `tokenizer(text)` antepone `eng_Latn` (256047) → evitarlo con `add_special_tokens=False`.

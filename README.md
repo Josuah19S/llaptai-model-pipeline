@@ -90,13 +90,16 @@ Colab/Kaggle, or in `.env` locally.
 - **Cross-lingual transfer:** Jaqaru is absent from NLLB-200, but Central
   Aymara (`ayr_Latn`) — its closest Aru relative — is present; fine-tuning
   transfers phonology and morphology through the shared representation space.
-- **LoRA (PEFT):** `r=32`, `lora_alpha=64`, `lora_dropout=0.1` over the
-  attention projections `q_proj`, `v_proj`, `k_proj`, `o_proj`
-  (run v0.2; v0.1 used `r=16`/`alpha=32`).
+- **LoRA (PEFT):** `r=32`, `lora_alpha=64`, `lora_dropout=0.1` over the attention
+  projections `q_proj`, `v_proj`, `k_proj`, `out_proj` **and the feedforward
+  `fc1`/`fc2`** (run v0.2.1; note `o_proj` does not exist in M2M100 — v0.1/v0.2
+  silently trained attention-only adapters on q/k/v).
 - **Bidirectionality:** labels start with the target-language token, so one
   model serves both directions; task prefixes distinguish translation from
   example generation.
-- **Early stopping:** chrF++ on the validation split, patience 15, up to 20 epochs.
+- **Schedule:** cosine LR with `warmup_ratio=0.1`, up to 25 epochs, early
+  stopping on chrF++ (patience 15). Checkpoints persist to Google Drive in
+  Colab (`save_total_limit: 3`) and training auto-resumes across sessions.
 
 ## Evaluation (Q3)
 
@@ -110,7 +113,10 @@ Thresholds live in `configs/eval_config.yaml`. The fine-tuned model is also
 compared against the **zero-shot NLLB baseline** on the same test set with the
 same decoding protocol: the chrF++ delta must be reported, and a negative
 delta signals overfitting or corpus noise (finding A22 in
-`docs/literature-findings.md`). Per-sentence chrF++ error analysis is
+`docs/literature-findings.md`). The inverse direction jqr→es is reported
+without thresholds, and the int8 quantization is validated by running the
+full test set through CTranslate2 and comparing chrF++ against the HF
+predictions (same greedy protocol). Per-sentence chrF++ error analysis is
 exported to `reports/error_analysis.csv`, sorted worst-first.
 
 ## CPU inference (CTranslate2)

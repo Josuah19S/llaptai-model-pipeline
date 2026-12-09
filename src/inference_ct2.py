@@ -68,6 +68,9 @@ class LlaptAITranslator:
       target_prefix=[[LANG_TOKEN[tgt_lang]]] * len(token_lists),
       max_batch_size=max_batch_size,
       max_decoding_length=max_decoding_length,
+      # Greedy: replica el protocolo de decodificación de Q3/HF (num_beams=1).
+      # El default de CTranslate2 es beam 4, que diverge de lo evaluado.
+      beam_size=1,
     )
     # hypotheses[0][0] es el token de idioma destino forzado; se descarta antes de decodificar
     return [self.tokenizer.convert_tokens_to_string(r.hypotheses[0][1:]) for r in results]
