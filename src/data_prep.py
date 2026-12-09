@@ -28,8 +28,22 @@ NON_CANONICAL_APOSTROPHES: str = "".join(
 TASK_TRANSLATE = "[TRADUCIR]"
 TASK_EXAMPLE = "[EJEMPLO_USO]"
 
-REQUIRED_COLUMNS = ("id", "jqr", "esp", "pos", "entry_type")
-VALID_ENTRY_TYPES = ("lemma", "example")
+# Finales del corpus (jaqaru-digital-corpus/data/final/); el kawki queda
+# excluido: es otra lengua y sus archivos están sin normalizar.
+FINAL_VOCABULARY = "jaqaru-vocabulary.csv"       # id,source,jqr,esp,pos -> lemma
+FINAL_PARALLEL = "jaqaru-digital-corpus.csv"     # id,source,jqr,esp,type -> example
+FINAL_GLOSS = "jaqaru-gloss.csv"                 # auxiliar: glosas morfológicas (no paralelo)
+FINAL_MONOLINGUAL = "jaqaru-monolingual.csv"     # auxiliar: monolingüe (no paralelo)
+FINAL_ORTOGRAPHY = "jaqaru-ortography.csv"       # auditoría: alfabeto oficial (39 grafemas)
+FINAL_FILES = (
+  FINAL_VOCABULARY, FINAL_PARALLEL, FINAL_GLOSS, FINAL_MONOLINGUAL, FINAL_ORTOGRAPHY,
+)
+
+VOCABULARY_COLUMNS = ("id", "source", "jqr", "esp", "pos")
+PARALLEL_COLUMNS = ("id", "source", "jqr", "esp", "type")
+
+# Esquema unificado que consume el pipeline (Q1): procedencia conservada.
+UNIFIED_COLUMNS = ("id", "source", "jqr", "esp", "pos", "type", "entry_type")
 
 Splits = dict[str, pd.DataFrame]
 
@@ -63,25 +77,38 @@ def count_non_canonical_apostrophes(text: str) -> int:
   return sum(text.count(c) for c in NON_CANONICAL_APOSTROPHES)
 
 
-def load_corpus(csv_path: str | Path) -> pd.DataFrame:
-  """Carga el CSV del corpus e impone la convención ortográfica de LlaptAI.
-
-  Espera ``id, jqr, esp, pos, entry_type``. ``jqr`` y ``esp`` se normalizan
-  (apóstrofos U+0027, tildes NFC). Se descartan las filas con el lado jaqaru
-  o español vacío. ``entry_type`` debe ser ``lemma`` o ``example``; las filas
-  ``example`` pueden tener ``pos`` vacío.
-  """
-  df = pd.read_csv(csv_path, dtype=str, keep_default_na=False)
-  missing = [c for c in REQUIRED_COLUMNS if c not in df.columns]
+def _read_final(raw_dir: str | Path, filename: str, required: tuple[str, ...]) -> pd.DataFrame:
+  """Lee un CSV final del corpus validando sus columnas requeridas."""
+  path = Path(raw_dir) / filename
+  if not path.exists():
+    raise FileNotFoundError(
+      f"falta {filename}: copia los 5 CSV de jaqaru-digital-corpus/data/final/ a {raw_dir}"
+    )
+  df = pd.read_csv(path, dtype=str, keep_default_na=False)
+  missing = [c for c in required if c not in df.columns]
   if missing:
-    raise ValueError(f"al corpus le faltan columnas requeridas: {missing}")
-  invalid = sorted(set(df["entry_type"]) - set(VALID_ENTRY_TYPES))
-  if invalid:
-    raise ValueError(f"valores de 'entry_type' no válidos {invalid}; se esperaba {VALID_ENTRY_TYPES}")
+    raise ValueError(f"a {filename} le faltan columnas requeridas: {missing}")
+  return df
+
+
+def load_finals(raw_dir: str | Path) -> pd.DataFrame:
+  """Carga los finales paralelos y los unifica en el esquema del pipeline.
+
+  ``jaqaru-vocabulary.csv`` aporta las filas ``lemma`` (con ``pos``) y
+  ``jaqaru-digital-corpus.csv`` las ``example`` (con ``type``); el kawki y los
+  auxiliares (glosas, monolingüe, ortografía) no entran al entrenamiento.
+  ``jqr``/``esp`` se normalizan (apóstrofos U+0027, tildes NFC) y se descartan
+  los pares con un lado vacío.
+  """
+  vocabulary = _read_final(raw_dir, FINAL_VOCABULARY, VOCABULARY_COLUMNS)
+  parallel = _read_final(raw_dir, FINAL_PARALLEL, PARALLEL_COLUMNS)
+  lemmas = vocabulary.assign(entry_type="lemma", type="")
+  examples = parallel.assign(entry_type="example", pos="")
+  df = pd.concat([lemmas, examples], ignore_index=True)
   df = df[(df["jqr"].str.len() > 0) & (df["esp"].str.len() > 0)].copy()
   df["jqr"] = df["jqr"].map(normalize_text)
   df["esp"] = df["esp"].map(normalize_text)
-  return df.reset_index(drop=True)
+  return df.reset_index(drop=True)[list(UNIFIED_COLUMNS)]
 
 
 def stratified_split(
@@ -94,13 +121,13 @@ def stratified_split(
 
   Política Q1: toda fila ``lemma`` va a train (el conocimiento léxico debe
   verse completo durante el entrenamiento); las filas ``example`` se reparten
-  80/10/10, estratificadas por ``pos`` para que las categorías gramaticales
-  queden balanceadas entre train/val/test.
+  80/10/10, estratificadas por ``type`` (phrase/sentence/song/riddle) para
+  que los tipos de ejemplo queden balanceados entre train/val/test.
   """
   rng = np.random.default_rng(seed)
   parts: dict[str, list[int]] = {"train": [], "val": [], "test": []}
   examples = df[df["entry_type"] == "example"]
-  for _, group in examples.groupby("pos", sort=True):
+  for _, group in examples.groupby("type", sort=True):
     order = rng.permutation(group.index.to_numpy())
     n_test = round(len(order) * test_size)
     n_val = round(len(order) * val_size)

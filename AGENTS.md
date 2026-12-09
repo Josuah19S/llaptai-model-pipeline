@@ -9,26 +9,29 @@
 python -m venv .venv && source .venv/bin/activate   # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
 ruff check src tests                 # lint (config en ruff.toml: E4/E7/E9/F + UP/RUF, py311)
-python -m pytest tests -q            # tests (deben pasar los 10)
+python -m pytest tests -q            # tests (deben pasar los 13)
 ```
 Los notebooks (`notebooks/01.*`, `02.*`, `03.*`) se ejecutan en **Colab (T4)/Kaggle**; su primera celda clona el repo e instala dependencias.
 
 ## Estructura
-- `src/data_prep.py` — normalización Unicode, split sin fuga, formateo bidireccional.
+- `src/data_prep.py` — carga de finales, normalización Unicode, split sin fuga, formateo bidireccional.
 - `src/metrics.py` — chrF++ (primaria), BLEU, ROUGE-L. **Claves de salida:** `chrf`, `bleu`, `rouge_l`.
 - `src/inference_ct2.py` — `LlaptAITranslator` (CPU) + `download_ct2_model(...)`.
 - `configs/nllb_lora_config.yaml` — modelo, LoRA, entrenamiento, rutas, `push_to_hub{hf_repo, ct2_repo, private}`.
 - `configs/eval_config.yaml` — métricas y umbrales Q3.
-- `notebooks/` — 01 Q1, 02 Q2 (entrenamiento), 03 Q3 (eval + export).
+- `notebooks/` — 01 Q1, 02 Q2 (entrenamiento), 03 Q3 (eval + baseline zero-shot + export).
+- `docs/literature-findings.md` — hallazgos del estado del arte (OE2) que guían el pipeline.
 - `tests/` — pytest. `reports/figures/` (gitignored salvo `.gitkeep`).
 
 ## Invariantes del dominio (no romper)
-- **Esquema del corpus:** `id, jqr, esp, pos, entry_type` (sin `*_raw`). `entry_type ∈ {lemma, example}`; las filas `example` dejan `pos` vacío.
+- **Fuente de datos:** los 5 CSV de `jaqaru-digital-corpus/data/final/` copiados manualmente a `data/raw/`. **Kawki excluido** (otra lengua, RAW sin normalizar). Solo `jaqaru-vocabulary.csv` (→ `lemma`) y `jaqaru-digital-corpus.csv` (→ `example`) entrenan; glosas/monolingüe/ortografía son auditoría.
+- **Esquema unificado del pipeline:** `id, source, jqr, esp, pos, type, entry_type`. `entry_type ∈ {lemma, example}`; los `lemma` llevan `pos` (sin `type`); los `example` llevan `type` (phrase/sentence/song/riddle, sin `pos`).
 - **Ortografía jaqaru:** apóstrofo glotal **U+0027**; tildes prosódicas preservadas (NFC); digrafos `nh, ty, tr, ts, sh, ll, kh, ph, qh`.
 - **Prefijos de tarea:** `[TRADUCIR]` (traducción), `[EJEMPLO_USO]` (generación).
 - **`jqr_Latn` no existe en NLLB:** se usa **`ayr_Latn`** como proxy. Ids: `spa_Latn=256161`, `ayr_Latn=256018`, `unk=3`.
 - **Tokenización NLLB correcta:** input `[lang_fuente] tokens </s>`, labels `[lang_destino] tokens </s>`, con `add_special_tokens=False` y tokens de idioma antepuestos a mano.
-- **Split Q1:** 100 % `lemma` a train; `example` 80/10/10 estratificado por `pos`, sin fuga entre train/val/test.
+- **Split Q1:** 100 % `lemma` a train; `example` 80/10/10 estratificado por `type`, sin fuga entre train/val/test.
+- **Q3 reporta baseline zero-shot:** el fine-tuned se compara contra el NLLB base sin ajustar con el mismo protocolo; delta chrF++ negativo = sobreajuste/ruido (A22).
 
 ## Trampas conocidas (transformers 5.x)
 - `NllbTokenizer` **no** tiene `lang_code_to_id` → usar `tokenizer.convert_tokens_to_ids(...)`.

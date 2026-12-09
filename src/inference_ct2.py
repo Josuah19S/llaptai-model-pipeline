@@ -61,7 +61,7 @@ class LlaptAITranslator:
       prompt = f"{task_prefix} {t}".strip() if task_prefix else t
       ids = self.tokenizer(prompt, add_special_tokens=False)["input_ids"]
       token_lists.append(
-        [LANG_TOKEN[src_lang]] + self.tokenizer.convert_ids_to_tokens(ids) + [eos]
+        [LANG_TOKEN[src_lang], *self.tokenizer.convert_ids_to_tokens(ids), eos]
       )
     results = self.translator.translate_batch(
       token_lists,

@@ -1,4 +1,8 @@
 # Configuración de Q2: modelo, adaptadores LoRA, prefijos de tarea, entrenamiento y rutas.
+# Versión del run: v0.2 (corpus curado sin e/o, 20 épocas, LoRA r=32). Sobrescribe
+# los repos HF; las versiones anteriores se conservan en local.
+version: "0.2"
+
 model:
   base_model: facebook/nllb-200-distilled-600M
   tokenizer: facebook/nllb-200-distilled-600M
@@ -14,8 +18,8 @@ task_prefixes:
   example_usage: "[EJEMPLO_USO]"
 
 lora:
-  r: 16
-  lora_alpha: 32
+  r: 32
+  lora_alpha: 64
   lora_dropout: 0.1
   target_modules: [q_proj, v_proj, k_proj, o_proj]
 
@@ -24,7 +28,7 @@ training:
   per_device_train_batch_size: 16
   per_device_eval_batch_size: 16
   gradient_accumulation_steps: 2
-  num_train_epochs: 12
+  num_train_epochs: 20
   warmup_ratio: 0.1
   weight_decay: 0.01
   eval_steps: 200

@@ -13,9 +13,9 @@ example/text generation via task prefixes (`[TRADUCIR]`, `[EJEMPLO_USO]`).
 
 | Gate | Notebook | Purpose |
 |------|----------|---------|
-| **Q1** | `notebooks/01_q1_data_audit_tokenizer.ipynb` | Data audit: U+0027 apostrophe validation, corpus statistics by `pos`/`entry_type`, SentencePiece coverage analysis, leakage-free stratified split |
+| **Q1** | `notebooks/01_q1_data_audit_tokenizer.ipynb` | Data audit: U+0027 apostrophe validation, official-alphabet coverage, corpus statistics by `entry_type`/`source`/`type`, SentencePiece coverage analysis, leakage-free stratified split |
 | **Q2** | `notebooks/02_q2_train_nllb_lora.ipynb` | Bidirectional LoRA fine-tuning of `facebook/nllb-200-distilled-600M` with early stopping on chrF++, private push to the HF Hub |
-| **Q3** | `notebooks/03_q3_eval_and_ct2_export.ipynb` | Multi-metric evaluation on the gold-standard test set, error analysis export, CTranslate2 `int8` conversion |
+| **Q3** | `notebooks/03_q3_eval_and_ct2_export.ipynb` | Multi-metric evaluation on the gold-standard test set, zero-shot baseline comparison, error analysis export, CTranslate2 `int8` conversion |
 
 ## Repository structure
 
@@ -26,31 +26,42 @@ llaptai-model-pipeline/
 │   ├── nllb_lora_config.yaml            # Model, LoRA, task prefixes, training, paths
 │   └── eval_config.yaml                 # chrF++/BLEU/ROUGE-L settings and Q3 thresholds
 ├── data/
-│   ├── raw/                             # Raw corpus CSVs (user-provided, gitignored)
+│   ├── raw/                             # Final corpus CSVs (copied from jaqaru-digital-corpus, gitignored)
 │   └── processed/                       # Splits produced by Q1 (gitignored)
+├── docs/
+│   └── literature-findings.md           # OE2 state-of-the-art findings guiding the pipeline
 ├── notebooks/                           # Q1, Q2, Q3 — Colab (T4) and Kaggle ready
 ├── src/
-│   ├── data_prep.py                     # Normalization, stratified split, bidirectional formatting
+│   ├── data_prep.py                     # Final-corpus loading, normalization, stratified split, bidirectional formatting
 │   ├── metrics.py                       # chrF++, BLEU, ROUGE-L
 │   └── inference_ct2.py                # LlaptAITranslator: CTranslate2 CPU inference
-├── tests/test_data_prep.py              # U+0027 normalization + zero-leakage unit tests
+├── tests/test_data_prep.py              # U+0027 normalization + final loading + zero-leakage unit tests
 └── reports/figures/                     # Generated figures (gitignored except .gitkeep)
 ```
 
 ## Data
 
 Raw data comes from the external corpus repository
-[`jaqaru-digital-corpus`](https://github.com/Josuah19S/jaqaru-digital-corpus).
-The corpus schema is `id,jqr,esp,pos,entry_type`, where `entry_type` ∈
-`{lemma, example}` and `pos` is the grammatical category (`s`, `v`, `adj`,
-`adv`, `suf`, `pref`, …). `lemma` rows carry `pos`; `example` rows leave
-`pos` empty. `jqr`/`esp` are the cleaned, orthographically normalized text.
-Place the raw CSV files in `data/raw/`; the Q1 notebook
-writes the processed splits to `data/processed/`. Both directories are
-gitignored.
+[`jaqaru-digital-corpus`](https://github.com/Josuah19S/jaqaru-digital-corpus),
+from its `data/final/` datasets. Copy the **five** final CSVs into
+`data/raw/` (gitignored):
+
+| File | Role |
+|------|------|
+| `jaqaru-vocabulary.csv` | Parallel training data → `lemma` rows (with `pos`) |
+| `jaqaru-digital-corpus.csv` | Parallel training data → `example` rows (with `type`) |
+| `jaqaru-gloss.csv` | Audit only (morphological glosses, not parallel) |
+| `jaqaru-monolingual.csv` | Audit only (monolingual jaqaru) |
+| `jaqaru-ortography.csv` | Audit only (official 39-grapheme alphabet) |
+
+Kawki files are **excluded**: kawki is a different language and its data is
+raw (unnormalized). The Q1 notebook unifies the two parallel files into the
+pipeline schema `id,source,jqr,esp,pos,type,entry_type` — `lemma` rows carry
+`pos`, `example` rows carry `type` (`phrase`/`sentence`/`song`/`riddle`) —
+and writes the processed splits to `data/processed/`.
 
 **Split policy (Q1):** all `lemma` rows go to train; `example` rows are split
-80/10/10 stratified by `pos`, with an explicit no-leakage assertion
+80/10/10 stratified by `type`, with an explicit no-leakage assertion
 between train/val/test.
 
 **Jaqaru orthographic conventions (39 phonemes):** the glottal apostrophe is
@@ -79,12 +90,13 @@ Colab/Kaggle, or in `.env` locally.
 - **Cross-lingual transfer:** Jaqaru is absent from NLLB-200, but Central
   Aymara (`ayr_Latn`) — its closest Aru relative — is present; fine-tuning
   transfers phonology and morphology through the shared representation space.
-- **LoRA (PEFT):** `r=16`, `lora_alpha=32`, `lora_dropout=0.1` over the
-  attention projections `q_proj`, `v_proj`, `k_proj`, `o_proj`.
+- **LoRA (PEFT):** `r=32`, `lora_alpha=64`, `lora_dropout=0.1` over the
+  attention projections `q_proj`, `v_proj`, `k_proj`, `o_proj`
+  (run v0.2; v0.1 used `r=16`/`alpha=32`).
 - **Bidirectionality:** labels start with the target-language token, so one
   model serves both directions; task prefixes distinguish translation from
   example generation.
-- **Early stopping:** chrF++ on the validation split, patience 5.
+- **Early stopping:** chrF++ on the validation split, patience 15, up to 20 epochs.
 
 ## Evaluation (Q3)
 
@@ -94,8 +106,12 @@ Colab/Kaggle, or in `.env` locally.
 | **BLEU** (`sacrebleu`, 13a) | 0–100 | Secondary reference |
 | **ROUGE-L** (`evaluate`/`rouge_score`) | 0–1 | Secondary reference |
 
-Thresholds live in `configs/eval_config.yaml`. Per-sentence chrF++ error
-analysis is exported to `reports/error_analysis.csv`, sorted worst-first.
+Thresholds live in `configs/eval_config.yaml`. The fine-tuned model is also
+compared against the **zero-shot NLLB baseline** on the same test set with the
+same decoding protocol: the chrF++ delta must be reported, and a negative
+delta signals overfitting or corpus noise (finding A22 in
+`docs/literature-findings.md`). Per-sentence chrF++ error analysis is
+exported to `reports/error_analysis.csv`, sorted worst-first.
 
 ## CPU inference (CTranslate2)
 
