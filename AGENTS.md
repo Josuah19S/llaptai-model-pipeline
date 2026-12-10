@@ -38,7 +38,7 @@ Los notebooks (`notebooks/01.*`, `02.*`, `03.*`) se ejecutan en **Colab (T4)/Kag
 - `NllbTokenizer` **no** tiene `lang_code_to_id` → usar `tokenizer.convert_tokens_to_ids(...)`.
 - `Seq2SeqTrainingArguments` **no** acepta `warmup_ratio` → usar `warmup_steps`; `eval_strategy` vs `evaluation_strategy` según versión (construir `args` por introspección de firma).
 - Tokenizar con `tokenizer(text)` antepone `eng_Latn` (256047) → evitarlo con `add_special_tokens=False`.
-- **Decodificación:** en modelos débiles, beam search degenera (`acx''acx''…`). Usar `num_beams=1`, `no_repeat_ngram_size=3`, `repetition_penalty=1.2`.
+- **Decodificación oficial (v0.2.1, veredicto §7.1 de Q3):** greedy (`num_beams=1`) + `no_repeat_ngram_size=3`, **SIN** `repetition_penalty` (el 1.2 de v0.1 castigaba los apóstrofos legítimos de la serie aspirada `''`), `max_new_tokens=256` (48 truncaba el 4.7% de las referencias). En modelos débiles beam search degenera (`acx''acx''…`); `no_repeat_ngram_size=3` basta contra los bucles (0/213).
 - El repo del modelo es **privado** → cargar con `token=os.environ['HF_TOKEN']` (Colab Secrets con acceso al notebook).
 
 ## Artefactos en Hugging Face (privados)

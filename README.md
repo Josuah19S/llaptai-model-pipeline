@@ -116,8 +116,17 @@ delta signals overfitting or corpus noise (finding A22 in
 `docs/literature-findings.md`). The inverse direction jqr→es is reported
 without thresholds, and the int8 quantization is validated by running the
 full test set through CTranslate2 and comparing chrF++ against the HF
-predictions (same greedy protocol). Per-sentence chrF++ error analysis is
+predictions. Per-sentence chrF++ error analysis is
 exported to `reports/error_analysis.csv`, sorted worst-first.
+
+**Official decoding (v0.2.1, verdict of the Q3 §7.1 ablation):** greedy
+(`num_beams=1`) with `no_repeat_ngram_size=3` and **no** `repetition_penalty`,
+`max_new_tokens=256`. The v0.1 anti-repetition penalty punished the legitimate
+apostrophe tokens of the aspirated series `''` and the 48-token cap truncated
+the longest 4.7% of references — dropping the penalty and raising the cap took
+test chrF++ from 27.52 to **29.97** with zero degenerate loops. The same
+settings are the defaults of `translate_batch` (Q3) and `LlaptAITranslator`
+(production).
 
 ## CPU inference (CTranslate2)
 
