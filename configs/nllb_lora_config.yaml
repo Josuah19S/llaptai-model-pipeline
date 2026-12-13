@@ -1,14 +1,22 @@
 # Configuración de Q2: modelo, adaptadores LoRA, prefijos de tarea, entrenamiento y rutas.
-# Versión del run: v0.2.1 (fix out_proj + LoRA en FFN fc1/fc2, 25 épocas, cosine,
-# checkpoints en Drive). Sobrescribe los repos HF; las versiones anteriores se
-# conservan en local.
-version: "0.2.1"
+# Versión del run: v0.3 (Tukinaaki v0.1: tokenizador híbrido con series glotal/aspirada
+# + pares frecuentes del train; corpus nuevo con Hardman y renormalización Farfán).
+# Sobrescribe los repos HF; las versiones anteriores se conservan en local.
+version: "0.3"
 
 model:
   base_model: facebook/nllb-200-distilled-600M
   tokenizer: facebook/nllb-200-distilled-600M
   # Pariente aru más cercano presente en NLLB-200; origen de la transferencia entre lenguas.
   transfer_source_lang: ayr_Latn
+
+tukinaaki:
+  # Tokenizador híbrido v0.1 (tukin 'token' + naaki 'separar'): extensión del BPE de
+  # tokenizer.json con las series glotal/aspirada del alfabeto oficial + merges de
+  # pares frecuentes derivados SOLO del split train (sin fuga). add_tokens corrompe
+  # el roundtrip (▁ espurios); la extensión del BPE es la vía correcta en 5.x.
+  dir: data/processed/tukinaaki
+  pares: 250
 
 languages:
   source: spa_Latn
