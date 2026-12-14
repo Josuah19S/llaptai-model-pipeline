@@ -1,8 +1,9 @@
 # Configuración de Q2: modelo, adaptadores LoRA, prefijos de tarea, entrenamiento y rutas.
-# Versión del run: v0.3 (Tukinaaki v0.1: tokenizador híbrido con series glotal/aspirada
-# + pares frecuentes del train; corpus nuevo con Hardman y renormalización Farfán).
+# Versión del run: v0.3.1 (fix del hallazgo v0.3: las filas nuevas de Tukinaaki
+# quedaban CONGELADAS con mean-init y el lm_head tied nunca las generaba — 0
+# aspiradas '' en el test; ahora son entrenables vía hook de gradiente).
 # Sobrescribe los repos HF; las versiones anteriores se conservan en local.
-version: "0.3"
+version: "0.3.1"
 
 model:
   base_model: facebook/nllb-200-distilled-600M
@@ -44,7 +45,9 @@ training:
   gradient_accumulation_steps: 2
   num_train_epochs: 25
   warmup_ratio: 0.1
-  weight_decay: 0.01
+  # v0.3.1: 0.0 — con las filas nuevas entrenables vía hook, un weight decay
+  # decaería uniformemente (~1,6 %) las 256k filas congeladas del embedding.
+  weight_decay: 0.0
   eval_steps: 200
   save_steps: 200
   # Solo los 3 últimos checkpoints en disco (Drive): suficiente para reanudar.

@@ -136,6 +136,26 @@ def test_split_is_deterministic():
   assert all(list(a[k].index) == list(b[k].index) for k in a)
 
 
+def test_content_overlap_moves_to_train():
+  # regresión del run v0.3: un ejemplo cuyo (jqr, esp) coincide con un lema
+  # (que va 100% a train) NO puede quedar en val/test — se mueve a train.
+  df = _toy_corpus()
+  # lema en train + ejemplo idéntico (distinto id, como en el corpus real)
+  df = pd.concat([df, pd.DataFrame([
+    {"id": "l99", "source": "belleza-vocabulario", "jqr": "tz'ina", "esp": "silencio",
+     "pos": "s", "type": "", "entry_type": "lemma"},
+    {"id": "tt-99", "source": "belleza-tiktok", "jqr": "tz'ina", "esp": "silencio",
+     "pos": "", "type": "phrase", "entry_type": "example"},
+  ])], ignore_index=True)
+  splits = stratified_split(df, seed=7)
+  assert_no_leakage(splits)  # ahora TAMBIÉN a nivel de contenido
+  par = (df["jqr"] == "tz'ina") & (df["esp"] == "silencio")
+  for nombre in ("val", "test"):
+    assert not splits[nombre].index.isin(df[par].index).any(), \
+      f"el ejemplo duplicado quedó en {nombre}"
+  assert splits["train"].index.isin(df[par].index).any()
+
+
 def test_bidirectional_format_prefixes():
   df = _toy_corpus(n_examples_per_type=2)
   formatted = format_bidirectional(df)

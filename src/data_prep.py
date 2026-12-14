@@ -28,6 +28,13 @@ NON_CANONICAL_APOSTROPHES: str = "".join(
 TASK_TRANSLATE = "[TRADUCIR]"
 TASK_EXAMPLE = "[EJEMPLO_USO]"
 
+
+def _content_key(jqr: str, esp: str) -> tuple[str, str]:
+  """Clave de contenido de un par: NFKC + minúsculas (convención de dedup)."""
+  def norm(s: str) -> str:
+    return unicodedata.normalize("NFKC", s).lower().strip()
+  return (norm(jqr), norm(esp))
+
 # Finales del corpus (jaqaru-digital-corpus/data/final/); el kawki queda
 # excluido: es otra lengua y sus archivos están sin normalizar.
 FINAL_VOCABULARY = "jaqaru-vocabulary.csv"       # id,source,jqr,esp,pos -> lemma
@@ -135,15 +142,39 @@ def stratified_split(
     parts["val"].extend(order[n_test : n_test + n_val].tolist())
     parts["train"].extend(order[n_test + n_val :].tolist())
   parts["train"].extend(df[df["entry_type"] == "lemma"].index.to_numpy().tolist())
+
+  # Sin fuga de CONTENIDO: un ejemplo de val/test cuyo par (jqr, esp) ya está
+  # en train (p. ej. coincide con un lema de Belleza) se mueve a train — el
+  # modelo lo vio en entrenamiento y su métrica saldría inflada (hallazgo del
+  # run v0.3: 15 en val y 11 en test coincidían con lemas).
+  claves_train = {_content_key(df.at[i, "jqr"], df.at[i, "esp"]) for i in parts["train"]}
+  movidos = {}
+  for nombre in ("val", "test"):
+    quedan = []
+    for i in parts[nombre]:
+      if _content_key(df.at[i, "jqr"], df.at[i, "esp"]) in claves_train:
+        parts["train"].append(i)
+        movidos[nombre] = movidos.get(nombre, 0) + 1
+      else:
+        quedan.append(i)
+    parts[nombre] = quedan
+  if movidos:
+    print(f"fuga de contenido movida a train: {movidos}")
   return {name: df.loc[sorted(idx)] for name, idx in parts.items()}
 
 
 def assert_no_leakage(splits: Splits) -> None:
-  """Lanza AssertionError si alguna fila aparece en dos splits distintos."""
+  """Lanza AssertionError si una fila o un CONTENIDO aparece en dos splits."""
   ids = {name: set(part.index) for name, part in splits.items()}
   for a, b in combinations(sorted(ids), 2):
     shared = ids[a] & ids[b]
     assert not shared, f"fuga de datos entre {a} y {b}: {len(shared)} filas compartidas"
+    claves_a = {_content_key(r["jqr"], r["esp"]) for _, r in splits[a].iterrows()}
+    claves_b = {_content_key(r["jqr"], r["esp"]) for _, r in splits[b].iterrows()}
+    shared_content = claves_a & claves_b
+    assert not shared_content, (
+      f"fuga de contenido entre {a} y {b}: {len(shared_content)} pares repetidos"
+    )
 
 
 def format_bidirectional(df: pd.DataFrame) -> pd.DataFrame:
