@@ -97,10 +97,14 @@ def extend_pairs(tj, texts, n):
       break
     if (a, b) in existing:
       continue
-    vocab[a + b] = next_id
-    next_id += 1
     merges.insert(0, [a, b])  # front: priority over the base merges
     existing.add((a, b))
+    # shortcut: if a+b already exists, add the merge (makes it reachable) but
+    # NEVER reassign its id — reassigning orphans the old id and produces
+    # out-of-range ids vs len(vocab) (bug found in the v0.3 Colab run).
+    if (a + b) not in vocab:
+      vocab[a + b] = next_id
+      next_id += 1
     added += 1
   return tj
 

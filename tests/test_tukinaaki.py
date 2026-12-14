@@ -6,6 +6,7 @@ import pytest
 from src.tukinaaki import (
   SERIES,
   build_tokenizer,
+  build_tukinaaki,
   extend_series,
   measure,
   tokenizer_json_base,
@@ -70,3 +71,20 @@ def test_measure_reporta_rotos_del_baseline():
   m1 = measure(tuk, words, freqs)
   assert not (set(m1['roundtrip_broken']) - set(m0['roundtrip_broken'])), \
     'Tukinaaki rompe palabras que el baseline no rompía'
+
+
+def test_ids_contiguos_con_corpus_real():
+  # regresión del run v0.3: un par cuyo concat ya existe en el vocab NO debe
+  # reasignar su id (producía ids fuera de rango vs len(vocab) en Colab).
+  from pathlib import Path
+  import csv
+  corpus = Path(__file__).resolve().parents[2] / 'jaqaru-digital-corpus' / 'data' / 'final'
+  fn = corpus / 'jaqaru-digital-corpus.csv'
+  if not fn.exists():
+    pytest.skip('corpus real no disponible (repo hermano)')
+  with open(fn, encoding='utf-8') as f:
+    textos = [r['jqr'] for r in csv.DictReader(f) if r['jqr'].strip()]
+  tj = build_tukinaaki(textos, 250)
+  vocab = tj['model']['vocab']
+  assert max(vocab.values()) == len(vocab) - 1, \
+    f'ids no contiguos: max {max(vocab.values())} vs len {len(vocab)} (colisión sin guardar)'
